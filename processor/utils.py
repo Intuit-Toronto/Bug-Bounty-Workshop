@@ -11,6 +11,8 @@ def validate_preset_config(config):
         raise ValidationError("Missing required configuration keys.")
     if not isinstance(config["dot_spacing"], int):
         raise ValidationError("dot_spacing must be an integer.")
+    if config["dot_spacing"] < 2 or config["dot_spacing"] > 50:
+        raise ValidationError("dot_spacing must be between 2 and 50.")
     if config["style"] not in ("classic", "diamond", "line"):
         raise ValidationError("Invalid style. Choose classic, diamond, or line.")
     return config
