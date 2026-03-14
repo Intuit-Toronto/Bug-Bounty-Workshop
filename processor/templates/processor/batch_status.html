@@ -50,7 +50,7 @@
 
         if (!data.completed) {
             setTimeout(poll, 2000);
-        } else {
+        } else if (data.status === "completed") {
             location.reload();
         }
     })

@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -127,12 +127,16 @@ def preset_create_view(request):
                 Preset.objects.filter(user=request.user, is_default=True).update(is_default=False)
 
             try:
-                Preset.objects.create(
-                    user=request.user,
-                    name=form.cleaned_data["name"],
-                    config=config,
-                    is_default=is_default,
-                )
+                with transaction.atomic():
+                    if is_default:
+                        Preset.objects.filter(user=request.user, is_default=True).update(is_default=False)
+
+                    Preset.objects.create(
+                        user=request.user,
+                        name=form.cleaned_data["name"],
+                        config=config,
+                        is_default=is_default,
+                    )
             except IntegrityError:
                 form.add_error("name", "You already have a preset with this name.")
                 return render(request, "processor/preset_create.html", {"form": form})
@@ -150,11 +154,14 @@ def preset_import_view(request):
         if form.is_valid():
             try:
                 data = json.loads(form.cleaned_data["json_data"])
+                if not isinstance(data, dict):
+                    raise ValidationError("Preset JSON must be an object.")
+
                 config = {"dot_spacing": data.get("dot_spacing"), "style": data.get("style")}
                 validate_preset_config(config)
                 Preset.objects.create(
                     user=request.user,
-                    name=data.get("name", "Imported Preset"),
+                    name=(data.get("name") or "Imported Preset"),
                     config=config,
                 )
                 return redirect("preset_list")
