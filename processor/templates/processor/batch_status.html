@@ -5,9 +5,20 @@
 
 <div id="batch-info">
     <p>Status: <strong id="status-text">{{ batch.status }}</strong></p>
-    <p>Progress: <span id="progress-text">{{ batch.processed_count }}</span> / {{ batch.total_images }}</p>
+    <p>
+        Progress:
+        <span id="progress-count">{{ batch.processed_count }} / {{ batch.total_images }}</span>
+        (
+        <span id="progress-text">
+            {% if batch.total_images > 0 %}{% widthratio batch.processed_count batch.total_images 100 %}{% else %}0{% endif %}%
+        </span>
+        )
+    </p>
     <div class="progress-bar">
-        <div id="progress-fill" style="width: 0%"></div>
+        <div
+            id="progress-fill"
+            style="width: {% if batch.total_images > 0 %}{% widthratio batch.processed_count batch.total_images 100 %}{% else %}0{% endif %}%"
+        ></div>
     </div>
 </div>
 
@@ -33,6 +44,7 @@
     .then(r => r.json())
     .then(data => {
         document.getElementById("status-text").textContent = data.status;
+        document.getElementById("progress-count").textContent = `${data.processed_count} / ${data.total_images}`;
         document.getElementById("progress-text").textContent = data.progress + "%";
         document.getElementById("progress-fill").style.width = data.progress + "%";
 

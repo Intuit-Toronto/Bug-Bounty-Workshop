@@ -17,14 +17,17 @@
     <p>
         <label for="id_dot_spacing">Dot Spacing:</label>
         {{ form.dot_spacing }}
+        {{ form.dot_spacing.errors }}
     </p>
     <p>
         <label for="id_style">Style:</label>
         {{ form.style }}
+        {{ form.style.errors }}
     </p>
     <p>
         <label for="id_max_uploads">Max Uploads:</label>
         {{ form.max_uploads }}
+        {{ form.max_uploads.errors }}
     </p>
 
     <button type="submit">Save Preferences</button>

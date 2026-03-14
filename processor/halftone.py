@@ -12,6 +12,9 @@ def apply_halftone(input_path, output_path, dot_spacing=10, style="classic"):
     3. For each cell, compute average brightness
     4. Draw a shape whose size is proportional to pixel intensity
     """
+    if isinstance(dot_spacing, bool) or not isinstance(dot_spacing, int) or dot_spacing <= 0:
+        raise ValueError("dot_spacing must be a positive integer")
+
     width, height = Image.open(input_path).size
     output = Image.new("RGB", (width, height), (255, 255, 255))
     draw = ImageDraw.Draw(output)

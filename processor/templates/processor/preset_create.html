@@ -16,19 +16,23 @@
     <p>
         <label for="id_name">Name:</label>
         {{ form.name }}
+        {{ form.name.errors }}
     </p>
     <p>
         <label for="id_dot_spacing">Dot Spacing:</label>
         {{ form.dot_spacing }}
+        {{ form.dot_spacing.errors }}
     </p>
     <p>
         <label for="id_style">Style:</label>
         {{ form.style }}
+        {{ form.style.errors }}
     </p>
     <p>
         <label for="id_is_default">
             {{ form.is_default }} Set as default
         </label>
+        {{ form.is_default.errors }}
     </p>
 
     <button type="submit">Save Preset</button>

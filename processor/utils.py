@@ -9,8 +9,10 @@ def validate_preset_config(config):
     required_keys = {"dot_spacing", "style"}
     if not required_keys.issubset(config.keys()):
         raise ValidationError("Missing required configuration keys.")
-    if not isinstance(config["dot_spacing"], int):
+    if isinstance(config["dot_spacing"], bool) or not isinstance(config["dot_spacing"], int):
         raise ValidationError("dot_spacing must be an integer.")
+    if config["dot_spacing"] <= 0:
+        raise ValidationError("dot_spacing must be greater than zero.")
     if config["style"] not in ("classic", "diamond", "line"):
         raise ValidationError("Invalid style. Choose classic, diamond, or line.")
     return config

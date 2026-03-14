@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -16,6 +17,7 @@ from .batch import process_batch
 from .forms import BatchUploadForm
 from .halftone import apply_halftone
 from .models import ActivityLog, BatchJob, ImageUpload, Preset
+from .utils import validate_preset_config
 
 
 def build_test_image(name="test.png", color=(0, 0, 0)):
@@ -76,6 +78,30 @@ class ProcessorViewRegressionTests(TestCase):
 
         self.assertIn("<h1>Your Presets</h1>", template.read_text())
 
+    def test_failed_batch_status_is_reported_as_complete_for_polling(self):
+        batch = BatchJob.objects.create(
+            user=self.user,
+            total_images=2,
+            processed_count=0,
+            status="failed",
+        )
+
+        response = self.client.get(
+            reverse("batch_status", kwargs={"batch_id": batch.pk}),
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "failed",
+                "processed_count": 0,
+                "total_images": 2,
+                "progress": 0,
+                "completed": True,
+            },
+        )
+
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"], RATE_LIMIT_WINDOW=5, RATE_LIMIT_UPLOADS=2)
 class ProcessorMiddlewareRegressionTests(TestCase):
@@ -133,6 +159,17 @@ class ProcessorModelAndFormRegressionTests(TestCase):
 
         self.assertIn("multiple", rendered)
         self.assertNotIn("allow_multiple_selected", rendered)
+
+    def test_validate_preset_config_rejects_non_positive_or_boolean_spacing(self):
+        invalid_configs = [
+            {"dot_spacing": 0, "style": "classic"},
+            {"dot_spacing": -1, "style": "classic"},
+            {"dot_spacing": True, "style": "classic"},
+        ]
+
+        for config in invalid_configs:
+            with self.assertRaisesMessage(ValidationError, "dot_spacing"):
+                validate_preset_config(config)
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
@@ -192,3 +229,12 @@ class ProcessorHalftoneRegressionTests(TestCase):
             right_total = sum(rendered.getpixel((x, y)) for x in range(10, 20) for y in range(10))
 
             self.assertLess(left_total, right_total)
+
+    def test_halftone_rejects_non_positive_dot_spacing(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source_path = os.path.join(tmpdir, "source.png")
+            output_path = os.path.join(tmpdir, "output.png")
+            Image.new("L", (10, 10), 0).save(source_path)
+
+            with self.assertRaisesMessage(ValueError, "dot_spacing must be a positive integer"):
+                apply_halftone(source_path, output_path, dot_spacing=0, style="classic")

@@ -204,15 +204,18 @@ def batch_upload_view(request):
 @login_required
 def batch_status_view(request, batch_id):
     batch = get_object_or_404(BatchJob, pk=batch_id, user=request.user)
+    is_finished = batch.status in {"completed", "failed"}
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse(
             {
                 "status": batch.status,
+                "processed_count": batch.processed_count,
+                "total_images": batch.total_images,
                 "progress": round(batch.processed_count / batch.total_images * 100)
                 if batch.total_images > 0
                 else 0,
-                "completed": batch.processed_count == batch.total_images,
+                "completed": is_finished,
             }
         )
 
