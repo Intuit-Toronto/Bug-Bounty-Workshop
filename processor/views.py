@@ -4,7 +4,8 @@ import os
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.core.paginator import Paginator
+from django.db import IntegrityError
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -63,10 +64,17 @@ def gallery_view(request):
         # AJAX infinite scroll — cursor-based pagination
         after_id = request.GET.get("after")
         per_page = 12
+        uploads = uploads.order_by("-pk")
+
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
-        else:
-            uploads = uploads.order_by("-pk")[:per_page]
+            try:
+                uploads = uploads.filter(pk__lt=int(after_id))
+            except (TypeError, ValueError):
+                pass
+
+        uploads = list(uploads[: per_page + 1])
+        has_more = len(uploads) > per_page
+        uploads = uploads[:per_page]
 
         data = [
             {
@@ -76,15 +84,12 @@ def gallery_view(request):
             }
             for u in uploads
         ]
-        return JsonResponse({"results": data, "has_more": len(data) == per_page})
+        return JsonResponse({"results": data, "has_more": has_more})
 
     # Normal path — standard page-based pagination
     paginator = Paginator(uploads, 12)
     page = request.GET.get("page", 1)
-    try:
-        page_obj = paginator.page(page)
-    except (PageNotAnInteger, EmptyPage):
-        page_obj = paginator.page(1)
+    page_obj = paginator.get_page(page)
 
     return render(request, "processor/gallery.html", {"page_obj": page_obj})
 
@@ -107,18 +112,31 @@ def preset_create_view(request):
     if request.method == "POST":
         form = PresetForm(request.POST)
         if form.is_valid():
-            preset = form.save(commit=False)
-            preset.user = request.user
-            preset.config = {
+            config = {
                 "dot_spacing": form.cleaned_data["dot_spacing"],
                 "style": form.cleaned_data["style"],
             }
             try:
-                validate_preset_config(preset.config)
+                validate_preset_config(config)
             except ValidationError as e:
                 form.add_error(None, e.message)
                 return render(request, "processor/preset_create.html", {"form": form})
-            preset.save()
+
+            is_default = form.cleaned_data["is_default"]
+            if is_default:
+                Preset.objects.filter(user=request.user, is_default=True).update(is_default=False)
+
+            try:
+                Preset.objects.create(
+                    user=request.user,
+                    name=form.cleaned_data["name"],
+                    config=config,
+                    is_default=is_default,
+                )
+            except IntegrityError:
+                form.add_error("name", "You already have a preset with this name.")
+                return render(request, "processor/preset_create.html", {"form": form})
+
             return redirect("preset_list")
     else:
         form = PresetForm()
@@ -140,6 +158,8 @@ def preset_import_view(request):
                     config=config,
                 )
                 return redirect("preset_list")
+            except IntegrityError:
+                form.add_error("json_data", "You already have a preset with this name.")
             except (json.JSONDecodeError, ValidationError) as e:
                 form.add_error("json_data", str(e))
     else:

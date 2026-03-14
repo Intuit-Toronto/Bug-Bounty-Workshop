@@ -1,6 +1,22 @@
 from django import forms
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    widget = MultipleFileInput
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+
+        if isinstance(data, (list, tuple)):
+            return [single_file_clean(item, initial) for item in data]
+
+        return [single_file_clean(data, initial)]
+
+
 class UploadForm(forms.Form):
     image = forms.ImageField()
 
@@ -17,5 +33,5 @@ class PresetImportForm(forms.Form):
 
 
 class BatchUploadForm(forms.Form):
-    images = forms.FileField(widget=forms.ClearableFileInput(attrs={"allow_multiple_selected": True}))
+    images = MultipleFileField()
     make_public = forms.BooleanField(required=False, label="Make all images public")
