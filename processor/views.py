@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -64,7 +65,10 @@ def gallery_view(request):
         after_id = request.GET.get("after")
         per_page = 12
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
+            try:
+                uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:per_page]
+            except (TypeError, ValueError):
+                uploads = uploads.order_by("-pk")[:per_page]
         else:
             uploads = uploads.order_by("-pk")[:per_page]
 
@@ -107,18 +111,26 @@ def preset_create_view(request):
     if request.method == "POST":
         form = PresetForm(request.POST)
         if form.is_valid():
-            preset = form.save(commit=False)
-            preset.user = request.user
-            preset.config = {
+            config = {
                 "dot_spacing": form.cleaned_data["dot_spacing"],
                 "style": form.cleaned_data["style"],
             }
             try:
-                validate_preset_config(preset.config)
+                validate_preset_config(config)
             except ValidationError as e:
-                form.add_error(None, e.message)
+                form.add_error(None, e.messages[0] if e.messages else str(e))
                 return render(request, "processor/preset_create.html", {"form": form})
-            preset.save()
+
+            with transaction.atomic():
+                if form.cleaned_data["is_default"]:
+                    Preset.objects.filter(user=request.user, is_default=True).update(is_default=False)
+
+                Preset.objects.create(
+                    user=request.user,
+                    name=form.cleaned_data["name"],
+                    config=config,
+                    is_default=form.cleaned_data["is_default"],
+                )
             return redirect("preset_list")
     else:
         form = PresetForm()
@@ -157,10 +169,11 @@ def batch_upload_view(request):
 
             batch = BatchJob.objects.create(
                 user=request.user,
-                total_images=len(files),
+                total_images=0,
                 status="pending",
             )
 
+            saved_count = 0
             for f in files:
                 try:
                     upload = ImageUpload(
@@ -171,9 +184,17 @@ def batch_upload_view(request):
                         is_public=make_public,
                     )
                     upload.save()
+                    saved_count += 1
                 except Exception:
                     continue  # Skip invalid files silently
 
+            batch.total_images = saved_count
+            if saved_count == 0:
+                batch.status = "failed"
+                batch.save(update_fields=["total_images", "status"])
+                return redirect("batch_status", batch_id=batch.pk)
+
+            batch.save(update_fields=["total_images"])
             process_batch(batch.pk)
             return redirect("batch_status", batch_id=batch.pk)
     else:
@@ -184,6 +205,7 @@ def batch_upload_view(request):
 @login_required
 def batch_status_view(request, batch_id):
     batch = get_object_or_404(BatchJob, pk=batch_id, user=request.user)
+    is_terminal = batch.status in {"completed", "failed"}
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         return JsonResponse(
@@ -192,7 +214,7 @@ def batch_status_view(request, batch_id):
                 "progress": round(batch.processed_count / batch.total_images * 100)
                 if batch.total_images > 0
                 else 0,
-                "completed": batch.processed_count == batch.total_images,
+                "completed": is_terminal,
             }
         )
 
