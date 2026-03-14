@@ -18,13 +18,15 @@ class ImageUpload(models.Model):
     )
 
     def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
         if self.is_public and not self.share_token:
             self.share_token = self._generate_token()
-        super().save(*args, **kwargs)
+            super().save(update_fields=["share_token"])
 
     def _generate_token(self):
-        import uuid
-        return uuid.uuid4().hex[:12]
+        import hashlib
+        raw = f"{self.user_id}-{self.pk}-{self.uploaded_at}"
+        return hashlib.md5(raw.encode()).hexdigest()[:12]
 
     def __str__(self):
         return f"{self.user.username} - {self.title} ({self.uploaded_at})"

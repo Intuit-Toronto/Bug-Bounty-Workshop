@@ -59,7 +59,7 @@ def result_view(request, pk):
 
 @login_required
 def gallery_view(request):
-    uploads = ImageUpload.objects.filter(user=request.user).order_by("-uploaded_at")
+    uploads = ImageUpload.objects.filter(user=request.user).order_by("-pk")
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         # AJAX infinite scroll — cursor-based pagination
@@ -159,9 +159,11 @@ def batch_upload_view(request):
 
             batch = BatchJob.objects.create(
                 user=request.user,
-                total_images=len(files),
+                total_images=0,
                 status="pending",
             )
+
+            actual_count = 0
 
             for f in files:
                 try:
@@ -173,10 +175,14 @@ def batch_upload_view(request):
                         is_public=make_public,
                     )
                     upload.save()
+                    actual_count += 1
                 except Exception:
                     continue  # Skip invalid files silently
 
-            threading.Thread(target=process_batch, args=(batch.pk,)).start()
+            if actual_count > 0:
+                batch.total_images = actual_count
+                batch.save()
+                threading.Thread(target=process_batch, args=(batch.pk,)).start()
             return redirect("batch_status", batch_id=batch.pk)
     else:
         form = BatchUploadForm()
