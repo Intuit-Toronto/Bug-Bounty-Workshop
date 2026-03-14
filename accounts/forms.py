@@ -30,4 +30,4 @@ class LoginForm(forms.Form):
 class ProfileForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        fields = ["dot_spacing", "style", "max_uploads"]
+        fields = ["dot_spacing", "style"]

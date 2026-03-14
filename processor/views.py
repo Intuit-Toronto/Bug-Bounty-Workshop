@@ -8,6 +8,8 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+import threading
+
 from .batch import process_batch
 from .forms import BatchUploadForm, PresetForm, PresetImportForm, UploadForm
 from .halftone import apply_halftone
@@ -64,7 +66,7 @@ def gallery_view(request):
         after_id = request.GET.get("after")
         per_page = 12
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
+            uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:per_page]
         else:
             uploads = uploads.order_by("-pk")[:per_page]
 
@@ -174,7 +176,7 @@ def batch_upload_view(request):
                 except Exception:
                     continue  # Skip invalid files silently
 
-            process_batch(batch.pk)
+            threading.Thread(target=process_batch, args=(batch.pk,)).start()
             return redirect("batch_status", batch_id=batch.pk)
     else:
         form = BatchUploadForm()

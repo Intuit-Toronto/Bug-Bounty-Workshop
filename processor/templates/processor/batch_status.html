@@ -38,7 +38,7 @@
 
         if (!data.completed) {
             setTimeout(poll, 2000);
-        } else {
+        } else if (document.getElementById("status-text").textContent !== "completed") {
             location.reload();
         }
     })

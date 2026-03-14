@@ -23,8 +23,8 @@ class ImageUpload(models.Model):
         super().save(*args, **kwargs)
 
     def _generate_token(self):
-        raw = f"{self.user_id}-{self.pk}-{self.uploaded_at}"
-        return hashlib.md5(raw.encode()).hexdigest()[:12]
+        import uuid
+        return uuid.uuid4().hex[:12]
 
     def __str__(self):
         return f"{self.user.username} - {self.title} ({self.uploaded_at})"
