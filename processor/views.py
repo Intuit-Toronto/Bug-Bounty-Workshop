@@ -64,13 +64,17 @@ def gallery_view(request):
         # AJAX infinite scroll — cursor-based pagination
         after_id = request.GET.get("after")
         per_page = 12
+        page_slice = per_page + 1
         if after_id:
             try:
-                uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:per_page]
+                uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:page_slice]
             except (TypeError, ValueError):
-                uploads = uploads.order_by("-pk")[:per_page]
+                uploads = uploads.order_by("-pk")[:page_slice]
         else:
-            uploads = uploads.order_by("-pk")[:per_page]
+            uploads = uploads.order_by("-pk")[:page_slice]
+
+        has_more = len(uploads) > per_page
+        uploads = uploads[:per_page]
 
         data = [
             {
@@ -80,15 +84,17 @@ def gallery_view(request):
             }
             for u in uploads
         ]
-        return JsonResponse({"results": data, "has_more": len(data) == per_page})
+        return JsonResponse({"results": data, "has_more": has_more})
 
     # Normal path — standard page-based pagination
     paginator = Paginator(uploads, 12)
     page = request.GET.get("page", 1)
     try:
         page_obj = paginator.page(page)
-    except (PageNotAnInteger, EmptyPage):
+    except PageNotAnInteger:
         page_obj = paginator.page(1)
+    except EmptyPage:
+        page_obj = paginator.page(paginator.num_pages)
 
     return render(request, "processor/gallery.html", {"page_obj": page_obj})
 
