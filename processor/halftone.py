@@ -31,7 +31,7 @@ def apply_halftone(input_path, output_path, dot_spacing=10, style="classic"):
                         count += 1
                 avg = total / count
 
-                intensity = avg / 255  # Normalize pixel intensity to 0-1 range
+                intensity = 1 - (avg / 255)  # Normalize pixel intensity to 0-1 range
                 radius = max_radius * intensity
 
                 if radius > 0.5:
