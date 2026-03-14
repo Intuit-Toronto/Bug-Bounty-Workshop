@@ -1,4 +1,4 @@
-# Halftone Image Processor
+# Halftone Image
 
 A Django web application that converts uploaded images into halftone (dot-pattern) versions.
 
