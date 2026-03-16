@@ -30,15 +30,15 @@ This codebase has **10 bugs** hidden across the application. Your goal is to fin
 ### How to Participate
 
 > **Before you do anything else — fork this repo.**
-> Do not clone `Intuit-Toronto/django-box` directly. You need your own fork so you can push your branch and open a PR. If you skip this step, you won't be able to submit.
+> Do not clone `Intuit-Toronto/Bug-Bounty-Workshop` directly. You need your own fork so you can push your branch and open a PR. If you skip this step, you won't be able to submit.
 
 #### 1. Fork this repo
 
 Click **Fork** on GitHub (top-right of this page), then clone **your fork**:
 
 ```bash
-git clone https://github.com/<your-username>/django-box.git
-cd django-box
+git clone https://github.com/<your-username>/Bug-Bounty-Workshop.git
+cd Bug-Bounty-Workshop
 ```
 
 #### 2. Set up the project
@@ -72,7 +72,7 @@ git commit -m "fix: bug bounty submissions"
 git push -u origin fix/bug-bounty-$(whoami)
 ```
 
-Open a **Pull Request** from your fork to `Intuit-Toronto/django-box` targeting `main`.
+Open a **Pull Request** from your fork to `Intuit-Toronto/Bug-Bounty-Workshop` targeting `main`.
 
 #### 5. CI checks your work
 
@@ -113,7 +113,7 @@ Halftone is a printing technique that simulates continuous tone imagery through 
 
    ```bash
    git clone <repository-url>
-   cd django-box
+   cd Bug-Bounty-Workshop
    ```
 
 2. **Create and activate a virtual environment**
@@ -161,7 +161,7 @@ Halftone is a printing technique that simulates continuous tone imagery through 
 ## Project Structure
 
 ```
-django-box/
+Bug-Bounty-Workshop/
 ├── halftone_project/      # Django project settings, URLs, middleware
 ├── accounts/              # Auth app (register, login, logout, profile, signals)
 ├── processor/             # Image processing app
