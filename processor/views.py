@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db import models
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -64,7 +65,7 @@ def gallery_view(request):
         after_id = request.GET.get("after")
         per_page = 12
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
+            uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:per_page]
         else:
             uploads = uploads.order_by("-pk")[:per_page]
 
@@ -91,8 +92,8 @@ def gallery_view(request):
 
 def shared_view(request, token):
     upload = get_object_or_404(ImageUpload, share_token=token, is_public=True)
-    upload.view_count += 1
-    upload.save()
+    ImageUpload.objects.filter(pk=upload.pk).update(view_count=models.F("view_count") + 1)
+    upload.refresh_from_db()
     return render(request, "processor/shared.html", {"upload": upload})
 
 

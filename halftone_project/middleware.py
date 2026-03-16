@@ -36,7 +36,7 @@ class RateLimitMiddleware:
         if (
             request.method == "POST"
             and request.user.is_authenticated
-            and request.path == "/"
+            and request.path in ("/", "/batch/")
         ):
             window = timezone.now() - timedelta(
                 minutes=getattr(settings, "RATE_LIMIT_WINDOW", 5)
@@ -44,9 +44,9 @@ class RateLimitMiddleware:
             # Count this user's recent uploads
             user_upload_count = ActivityLog.objects.filter(
                 user=request.user,
-                path="/",
+                path__in=["/", "/batch/"],
                 method="POST",
-                timestamp__lte=window,
+                timestamp__gte=window,
             ).count()
 
             max_uploads = getattr(settings, "RATE_LIMIT_UPLOADS", 10)
