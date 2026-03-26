@@ -16,6 +16,22 @@ class PresetImportForm(forms.Form):
     json_data = forms.CharField(widget=forms.Textarea)
 
 
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"allow_multiple_selected": True}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if isinstance(data, (list, tuple)):
+            return [single_file_clean(d, initial) for d in data]
+        return single_file_clean(data, initial)
+
+
 class BatchUploadForm(forms.Form):
-    images = forms.FileField(widget=forms.ClearableFileInput(attrs={"allow_multiple_selected": True}))
+    images = MultipleFileField()
     make_public = forms.BooleanField(required=False, label="Make all images public")
