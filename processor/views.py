@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db.models import F
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -38,6 +39,9 @@ def upload_view(request):
             except Exception:
                 pass
 
+            if dot_spacing < 1:
+                dot_spacing = 10
+
             apply_halftone(original_path, output_path, dot_spacing=dot_spacing, style=style)
 
             upload.processed = f"processed/{filename}"
@@ -64,7 +68,11 @@ def gallery_view(request):
         after_id = request.GET.get("after")
         per_page = 12
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
+            try:
+                after_pk = int(after_id)
+            except (TypeError, ValueError):
+                return JsonResponse({"results": [], "has_more": False}, status=400)
+            uploads = uploads.filter(pk__lt=after_pk).order_by("-pk")[:per_page]
         else:
             uploads = uploads.order_by("-pk")[:per_page]
 
@@ -91,8 +99,8 @@ def gallery_view(request):
 
 def shared_view(request, token):
     upload = get_object_or_404(ImageUpload, share_token=token, is_public=True)
-    upload.view_count += 1
-    upload.save()
+    ImageUpload.objects.filter(pk=upload.pk).update(view_count=F("view_count") + 1)
+    upload.refresh_from_db(fields=["view_count"])
     return render(request, "processor/shared.html", {"upload": upload})
 
 
@@ -107,18 +115,26 @@ def preset_create_view(request):
     if request.method == "POST":
         form = PresetForm(request.POST)
         if form.is_valid():
-            preset = form.save(commit=False)
-            preset.user = request.user
-            preset.config = {
+            config = {
                 "dot_spacing": form.cleaned_data["dot_spacing"],
                 "style": form.cleaned_data["style"],
             }
             try:
-                validate_preset_config(preset.config)
+                validate_preset_config(config)
             except ValidationError as e:
                 form.add_error(None, e.message)
                 return render(request, "processor/preset_create.html", {"form": form})
-            preset.save()
+
+            is_default = form.cleaned_data.get("is_default", False)
+            if is_default:
+                Preset.objects.filter(user=request.user, is_default=True).update(is_default=False)
+
+            Preset.objects.create(
+                user=request.user,
+                name=form.cleaned_data["name"],
+                config=config,
+                is_default=is_default,
+            )
             return redirect("preset_list")
     else:
         form = PresetForm()
@@ -157,10 +173,11 @@ def batch_upload_view(request):
 
             batch = BatchJob.objects.create(
                 user=request.user,
-                total_images=len(files),
+                total_images=0,
                 status="pending",
             )
 
+            created_count = 0
             for f in files:
                 try:
                     upload = ImageUpload(
@@ -171,8 +188,18 @@ def batch_upload_view(request):
                         is_public=make_public,
                     )
                     upload.save()
+                    created_count += 1
                 except Exception:
                     continue  # Skip invalid files silently
+
+            batch.total_images = created_count
+            batch.save(update_fields=["total_images"])
+
+            if created_count == 0:
+                batch.status = "failed"
+                batch.save(update_fields=["status"])
+                form.add_error("images", "No valid images were uploaded.")
+                return render(request, "processor/batch_upload.html", {"form": form})
 
             process_batch(batch.pk)
             return redirect("batch_status", batch_id=batch.pk)
@@ -186,13 +213,14 @@ def batch_status_view(request, batch_id):
     batch = get_object_or_404(BatchJob, pk=batch_id, user=request.user)
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        done_states = {"completed", "failed"}
         return JsonResponse(
             {
                 "status": batch.status,
                 "progress": round(batch.processed_count / batch.total_images * 100)
                 if batch.total_images > 0
                 else 0,
-                "completed": batch.processed_count == batch.total_images,
+                "completed": batch.status in done_states,
             }
         )
 
