@@ -28,6 +28,9 @@ class LoginForm(forms.Form):
 
 
 class ProfileForm(forms.ModelForm):
+    dot_spacing = forms.IntegerField(min_value=1)
+    max_uploads = forms.IntegerField(min_value=1)
+
     class Meta:
         model = UserProfile
         fields = ["dot_spacing", "style", "max_uploads"]

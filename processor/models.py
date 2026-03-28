@@ -1,4 +1,5 @@
-import hashlib
+import secrets
+import string
 
 from django.db import models
 from django.contrib.auth.models import User
@@ -23,8 +24,11 @@ class ImageUpload(models.Model):
         super().save(*args, **kwargs)
 
     def _generate_token(self):
-        raw = f"{self.user_id}-{self.pk}-{self.uploaded_at}"
-        return hashlib.md5(raw.encode()).hexdigest()[:12]
+        alphabet = string.ascii_letters + string.digits
+        while True:
+            token = "".join(secrets.choice(alphabet) for _ in range(12))
+            if not ImageUpload.objects.filter(share_token=token).exists():
+                return token
 
     def __str__(self):
         return f"{self.user.username} - {self.title} ({self.uploaded_at})"

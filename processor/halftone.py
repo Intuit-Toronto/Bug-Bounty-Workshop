@@ -12,6 +12,8 @@ def apply_halftone(input_path, output_path, dot_spacing=10, style="classic"):
     3. For each cell, compute average brightness
     4. Draw a shape whose size is proportional to pixel intensity
     """
+    dot_spacing = max(1, int(dot_spacing))
+
     width, height = Image.open(input_path).size
     output = Image.new("RGB", (width, height), (255, 255, 255))
     draw = ImageDraw.Draw(output)
@@ -31,8 +33,9 @@ def apply_halftone(input_path, output_path, dot_spacing=10, style="classic"):
                         count += 1
                 avg = total / count
 
-                intensity = avg / 255  # Normalize pixel intensity to 0-1 range
-                radius = max_radius * intensity
+                # Darker areas should produce larger dots in classic halftone.
+                darkness = 1 - (avg / 255)
+                radius = max_radius * darkness
 
                 if radius > 0.5:
                     center_x = x + dot_spacing // 2
