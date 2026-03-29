@@ -32,13 +32,14 @@
     })
     .then(r => r.json())
     .then(data => {
+        let wasCompleted = document.getElementById("status-text").textContent === "completed";
         document.getElementById("status-text").textContent = data.status;
         document.getElementById("progress-text").textContent = data.progress + "%";
         document.getElementById("progress-fill").style.width = data.progress + "%";
 
         if (!data.completed) {
             setTimeout(poll, 2000);
-        } else {
+        } else if (!wasCompleted) {
             location.reload();
         }
     })

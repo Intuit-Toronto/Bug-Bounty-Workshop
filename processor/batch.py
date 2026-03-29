@@ -25,10 +25,11 @@ def process_batch(batch_id):
             upload.processed = f"processed/{filename}"
             upload.save()
 
+        except Exception:
+            pass
+        finally:
             batch.processed_count = i + 1
             batch.save()
-        except Exception:
-            continue
 
     batch.status = "completed"
     batch.save()

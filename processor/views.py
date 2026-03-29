@@ -8,6 +8,8 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 
+import threading
+
 from .batch import process_batch
 from .forms import BatchUploadForm, PresetForm, PresetImportForm, UploadForm
 from .halftone import apply_halftone
@@ -57,14 +59,14 @@ def result_view(request, pk):
 
 @login_required
 def gallery_view(request):
-    uploads = ImageUpload.objects.filter(user=request.user).order_by("-uploaded_at")
+    uploads = ImageUpload.objects.filter(user=request.user).order_by("-pk")
 
     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
         # AJAX infinite scroll — cursor-based pagination
         after_id = request.GET.get("after")
         per_page = 12
         if after_id:
-            uploads = uploads.filter(pk__lte=int(after_id)).order_by("-pk")[:per_page]
+            uploads = uploads.filter(pk__lt=int(after_id)).order_by("-pk")[:per_page]
         else:
             uploads = uploads.order_by("-pk")[:per_page]
 
@@ -157,9 +159,11 @@ def batch_upload_view(request):
 
             batch = BatchJob.objects.create(
                 user=request.user,
-                total_images=len(files),
+                total_images=0,
                 status="pending",
             )
+
+            actual_count = 0
 
             for f in files:
                 try:
@@ -171,10 +175,14 @@ def batch_upload_view(request):
                         is_public=make_public,
                     )
                     upload.save()
+                    actual_count += 1
                 except Exception:
                     continue  # Skip invalid files silently
 
-            process_batch(batch.pk)
+            if actual_count > 0:
+                batch.total_images = actual_count
+                batch.save()
+                threading.Thread(target=process_batch, args=(batch.pk,)).start()
             return redirect("batch_status", batch_id=batch.pk)
     else:
         form = BatchUploadForm()
